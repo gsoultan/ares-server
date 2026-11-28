@@ -23,7 +23,7 @@ import { SetupSteps } from "../features/engagement/SetupSteps.tsx";
 import { TargetProfile, useProfile } from "../features/engagement/TargetProfile.tsx";
 import { useActivity } from "../features/engagement/useActivity.ts";
 import { FindingDetail } from "../features/findings/FindingDetail.tsx";
-import { FindingsTable } from "../features/findings/FindingsTable.tsx";
+import { FindingsView } from "../features/findings/FindingsView.tsx";
 import { useFindings } from "../features/workspace/data.ts";
 import { AddAgent } from "../features/agents/AddAgent.tsx";
 import { AgentDetail } from "../features/agents/AgentDetail.tsx";
@@ -238,7 +238,7 @@ export function EngagementDetailPage() {
               description="Weaknesses the tests find in this engagement are listed here."
             />
           ) : (
-            <FindingsTable findings={findings} foundBy={foundBy} />
+            <FindingsView findings={findings} foundBy={foundBy} />
           )}
         </Section>
       )}
