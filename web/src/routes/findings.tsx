@@ -4,7 +4,7 @@ import { IconCircleCheck } from "@tabler/icons-react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import type { Severity } from "../lib/findings.ts";
 import { EmptyState, LoadingState, PageHeader, StatCard } from "../ui/index.tsx";
-import { FindingsTable } from "../features/findings/FindingsTable.tsx";
+import { FindingsView } from "../features/findings/FindingsView.tsx";
 import { countBySeverity } from "../features/findings/SeverityCounts.tsx";
 import { SOURCES, useFoundBy } from "../features/findings/foundBy.ts";
 import {
@@ -132,7 +132,7 @@ export function FindingsPage() {
             }
           />
         ) : (
-          <FindingsTable findings={rows} engagementNames={names} foundBy={foundBy} />
+          <FindingsView findings={rows} engagementNames={names} foundBy={foundBy} />
         )}
       </Card>
     </Stack>
