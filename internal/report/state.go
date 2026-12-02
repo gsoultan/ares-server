@@ -72,6 +72,9 @@ const (
 	// StateProvenFixed: a later test of the same check and target no longer
 	// finds it, so the fix is proven, not just claimed.
 	StateProvenFixed FixState = "proven_fixed"
+	// StateCameBack: it was gone from a later test, then a test after that
+	// found it again, so a fix did not hold (or was undone).
+	StateCameBack FixState = "came_back"
 )
 
 // State is the finding's fix state. Proof outranks claims: a finding a later
@@ -88,6 +91,9 @@ func (f Finding) State() FixState {
 	case "in_progress":
 		return StateInProgress
 	default:
+		if f.CameBack > 0 {
+			return StateCameBack
+		}
 		return StateOpen
 	}
 }
@@ -101,6 +107,8 @@ func (s FixState) Label() string {
 		return "Marked fixed, waiting for a re-check"
 	case StateInProgress:
 		return "Being fixed"
+	case StateCameBack:
+		return "Came back after it was fixed"
 	default:
 		return "Open"
 	}

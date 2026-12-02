@@ -18,6 +18,7 @@ const route = getRouteApi("/findings");
 
 const VIEWS: { value: string; label: string; match: (f: FindingRecord) => boolean }[] = [
   { value: "open", label: "Open", match: (f) => !f.rechecked && f.status === "open" },
+  { value: "came_back", label: "Came back", match: (f) => !f.rechecked && f.timesCameBack > 0 },
   { value: "in_progress", label: "Fix in progress", match: (f) => !f.rechecked && f.status === "in_progress" },
   { value: "fixed", label: "Fixed", match: (f) => f.rechecked || f.status === "fixed" },
   { value: "all", label: "All", match: () => true },

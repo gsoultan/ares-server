@@ -309,8 +309,10 @@ func (h *Handler) collectFindings(engIDs []string, engName map[string]string) []
 	// When was each (module, target) last run? A finding is "still present" only
 	// if no later run of its module+target happened without re-raising it.
 	latestRun := map[string]time.Time{}
+	hist := report.NewRunHistory()
 	for _, o := range outcomes {
 		for mt := range ranModuleTargets(o) {
+			hist.Ran(mt, o.StartedAt)
 			if o.StartedAt.After(latestRun[mt]) {
 				latestRun[mt] = o.StartedAt
 			}
@@ -335,6 +337,7 @@ func (h *Handler) collectFindings(engIDs []string, engName map[string]string) []
 			title, _ := r.Data["title"].(string)
 			target := r.Target.String()
 			id := findingKey(o.Engagement, r.Capability, r.Technique, title, target)
+			hist.Saw(id, o.StartedAt)
 
 			a, ok := byID[id]
 			if !ok {
@@ -411,6 +414,10 @@ func (h *Handler) collectFindings(engIDs []string, engName map[string]string) []
 			a.f.StillPresent = false
 		} else {
 			a.f.StillPresent = true
+		}
+		if n, at := hist.CameBack(id, a.module+"\x00"+a.target); n > 0 {
+			a.f.TimesCameBack = int32(n)
+			a.f.CameBackAt = rfc(at)
 		}
 		out = append(out, a.f)
 	}

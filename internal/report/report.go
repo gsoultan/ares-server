@@ -63,6 +63,11 @@ type Finding struct {
 	ProofFingerprint string
 	// Rechecks is every reproduce-on-demand run of the proof, newest first.
 	Rechecks []Recheck
+	// CameBack counts the times a run no longer raised it and a later run
+	// raised it again; CameBackAt is the newest such run. Zero for a finding
+	// whose fix has always held.
+	CameBack   int
+	CameBackAt time.Time
 }
 
 // Meta is the engagement header of a report.
@@ -263,11 +268,13 @@ func (r Report) ProvenFixed() []Finding {
 func collect(outcomes []worker.Outcome, opts Options) []Finding {
 	// When was each (module, target) last run?
 	latestRun := map[string]time.Time{}
+	hist := NewRunHistory()
 	for _, o := range outcomes {
 		if o.Running() {
 			continue
 		}
 		for mt := range RanModuleTargets(o) {
+			hist.Ran(mt, o.StartedAt)
 			if o.StartedAt.After(latestRun[mt]) {
 				latestRun[mt] = o.StartedAt
 			}
@@ -291,6 +298,7 @@ func collect(outcomes []worker.Outcome, opts Options) []Finding {
 			title, _ := res.Data["title"].(string)
 			target := res.Target.String()
 			id := FindingKey(o.Engagement, res.Capability, res.Technique, title, target)
+			hist.Saw(id, o.StartedAt)
 			a, ok := byID[id]
 			if !ok {
 				a = &agg{mt: res.Capability + "\x00" + target, engID: o.Engagement}
@@ -339,6 +347,7 @@ func collect(outcomes []worker.Outcome, opts Options) []Finding {
 			f.StillPresent = false
 			f.ClearedAt = lr
 		}
+		f.CameBack, f.CameBackAt = hist.CameBack(id, a.mt)
 		f.Status = "open"
 		if opts.Status != nil {
 			if s := opts.Status(id); s != "" {
