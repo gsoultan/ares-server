@@ -741,6 +741,11 @@ message Finding {
   Proof proof = 14; // structured, re-checkable evidence; nil for detection-only findings without one
   repeated ProofCheck rechecks = 15; // history of reproduce-on-demand runs, newest first
   Remediation remediation = 16; // structured fix guidance, lifted from data.remediationDetail
+  // times_came_back counts the times a run of the same module+target no longer
+  // raised it (or a re-check failed to reproduce it) and a later run raised it
+  // again: a fix that did not hold. came_back_at is the newest such run.
+  int32 times_came_back = 17;
+  string came_back_at = 18; // RFC3339; empty when it never came back
 }
 message ListFindingsRequest {
   string tenant_id = 1;

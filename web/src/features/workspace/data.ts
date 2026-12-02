@@ -188,6 +188,10 @@ export interface FindingRecord {
   // True once a later run of the same test on the same address no longer
   // finds it: the fix is confirmed, not only claimed.
   rechecked: boolean;
+  // How many times a fix did not hold: a test no longer found it, then a later
+  // test found it again. cameBackAt is the newest such test; empty if never.
+  timesCameBack: number;
+  cameBackAt: string;
   // The structured evidence: what Ares sent, what came back and its sealed
   // fingerprint. Absent for a finding that was only observed.
   proof?: Proof;
@@ -223,6 +227,8 @@ export function useFindings(engagementId?: string, keepWithdrawn = false): {
           finding: toFinding(f.data, f.kind, f.technique),
           status: f.status === "in_progress" || f.status === "fixed" ? f.status : "open",
           rechecked: !f.stillPresent,
+          timesCameBack: f.timesCameBack,
+          cameBackAt: f.cameBackAt,
           proof: f.proof,
           proofChecks: f.rechecks,
           approval: toApproval(f.data),
@@ -289,10 +295,23 @@ export function useProofDownload(findingId: string) {
   });
 }
 
-export type FindingState = "open" | "in_progress" | "fixed" | "rechecked";
+export type FindingState = "open" | "came_back" | "in_progress" | "fixed" | "rechecked";
 
+// A test that no longer finds it outranks every claim; a finding nobody has
+// picked up again after it came back says so, rather than plain "open".
 export function findingState(f: FindingRecord): FindingState {
-  return f.rechecked ? "rechecked" : f.status;
+  if (f.rechecked) return "rechecked";
+  if (f.status === "open" && f.timesCameBack > 0) return "came_back";
+  return f.status;
+}
+
+// cameBackNote says when a fix did not hold, or "" if it always has.
+export function cameBackNote(f: FindingRecord): string {
+  if (f.timesCameBack === 0) return "";
+  const at = f.cameBackAt ? formatWhen(f.cameBackAt) : "";
+  const when = at ? ` ${at.charAt(0).toLowerCase()}${at.slice(1)}` : "";
+  const times = f.timesCameBack > 1 ? ` (${f.timesCameBack} times so far)` : "";
+  return `A test stopped finding this, then a later test found it again${when}${times}. The fix did not hold or was undone.`;
 }
 
 // Still needs someone to act on it.
@@ -313,6 +332,12 @@ export function findingStateInfo(state: FindingState): StatusInfo {
         label: "Fixed, not re-checked",
         tone: "warn",
         hint: "Marked as fixed. Re-check to confirm the fix held.",
+      };
+    case "came_back":
+      return {
+        label: "Came back",
+        tone: "bad",
+        hint: "It was gone after a fix, then a later test found it again.",
       };
     case "in_progress":
       return { label: "Fix in progress", tone: "brand", hint: "Someone is working on the fix." };

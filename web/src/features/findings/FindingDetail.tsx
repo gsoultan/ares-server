@@ -7,6 +7,7 @@ import { errorText, formatWhen, moduleInfo, proofState, proofStateInfo, techniqu
 import { ErrorNote, InfoNote, PageHeader, Section, SeverityBadge, StatusBadge, WarnNote } from "../../ui/index.tsx";
 import { useStartTest } from "../engagement/startTest.ts";
 import {
+  cameBackNote,
   findingState,
   findingStateInfo,
   useFindings,
@@ -125,6 +126,9 @@ export function FindingDetail({
 
   const history = [
     { label: formatWhen(record.foundAt), value: <Text>Found by the {test.label}</Text> },
+    ...(record.timesCameBack > 0 && record.cameBackAt
+      ? [{ label: formatWhen(record.cameBackAt), value: <Text>Found again after a test had stopped finding it</Text> }]
+      : []),
     {
       label: "Now",
       value: <StatusBadge info={findingStateInfo(state)} />,
@@ -135,7 +139,9 @@ export function FindingDetail({
         <Text c="dimmed">
           {state === "rechecked"
             ? "Nothing. The fix is confirmed."
-            : state === "fixed"
+            : state === "came_back"
+              ? "Fix it again, add the prevention steps so it stays fixed, then re-check."
+              : state === "fixed"
               ? "Re-check to confirm the fix held."
               : "Mark it as fixed when the change is made, then re-check to confirm."}
         </Text>
@@ -228,6 +234,12 @@ export function FindingDetail({
       )}
       {!settled && record.rechecked && (
         <InfoNote title="Fixed and proven">{fixProof(record)}</InfoNote>
+      )}
+      {!settled && !record.rechecked && record.timesCameBack > 0 && (
+        <WarnNote title="This came back after it was fixed">
+          {cameBackNote(record)} Check what changed (a redeploy, a rolled-back config, a restored image) and apply the steps under
+          "Stop it coming back" so it stays fixed.
+        </WarnNote>
       )}
       {settled &&
         (failed ? (
