@@ -4,6 +4,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { toneColor } from "../lib/labels.ts";
 import { EmptyState, ErrorNote, LoadingState, PageHeader, StatCard } from "../ui/index.tsx";
 import { BreachReadiness, DetectionCoverage } from "../features/engagement/Defenses.tsx";
+import { Hardening } from "../features/engagement/Hardening.tsx";
 import { EngagementPicker } from "../features/workspace/EngagementPicker.tsx";
 import { useCoverage, useEngagements } from "../features/workspace/data.ts";
 
@@ -24,7 +25,7 @@ export function DefensesPage() {
   const header = (
     <PageHeader
       title="Defenses"
-      description="Would your team notice a real attack? Record what your security tools and people did during each test."
+      description="Would your team notice a real attack, and what keeps each weakness from coming back? Record what your security tools and people did during each test."
     />
   );
 
@@ -109,6 +110,7 @@ export function DefensesPage() {
         onChange={(id) => void navigate({ search: { engagement: id } })}
       />
 
+      <Hardening key={`h-${chosen.id}`} id={chosen.id} />
       <DetectionCoverage key={`d-${chosen.id}`} id={chosen.id} />
       <BreachReadiness key={`b-${chosen.id}`} id={chosen.id} />
     </Stack>
