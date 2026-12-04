@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Group, Table, Text } from "@mantine/core";
-import { IconChevronRight, IconFileSearch, IconMail, IconServer, IconWorld, IconWorldSearch } from "@tabler/icons-react";
+import { IconChevronRight, IconFileSearch, IconMail, IconServer, IconSpy, IconWorld, IconWorldSearch } from "@tabler/icons-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatWhen } from "../../lib/labels.ts";
 import { SeverityBadge, StatusBadge } from "../../ui/index.tsx";
@@ -11,6 +11,7 @@ const SOURCE_ICON: Record<Source, ReactNode> = {
   outside: <IconWorld size={16} />,
   agent: <IconServer size={16} />,
   public: <IconWorldSearch size={16} />,
+  leaks: <IconSpy size={16} />,
   email: <IconMail size={16} />,
   files: <IconFileSearch size={16} />,
 };

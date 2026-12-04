@@ -18,10 +18,13 @@ import (
 // take precedence; these let an existing env-based deployment keep working and
 // are consulted only when a workspace has not configured the secret in-app.
 const (
-	envShodanKey    = "SHODAN_API_KEY"
-	envCensysID     = "CENSYS_API_ID"
-	envCensysSecret = "CENSYS_API_SECRET"
-	envHIBPKey      = "HIBP_API_KEY"
+	envShodanKey     = "SHODAN_API_KEY"
+	envCensysID      = "CENSYS_API_ID"
+	envCensysSecret  = "CENSYS_API_SECRET"
+	envHIBPKey       = "HIBP_API_KEY"
+	envIntelXKey     = "INTELX_API_KEY"
+	envWebzToken     = "WEBZ_API_TOKEN"
+	envHudsonRockKey = "HUDSONROCK_API_KEY"
 )
 
 // envSecretFallback returns the environment-supplied value for a secret name, or
@@ -39,6 +42,12 @@ func envSecretFallback(name string) string {
 		return strings.TrimSpace(os.Getenv(envCensysSecret))
 	case SecretHIBPKey:
 		return strings.TrimSpace(os.Getenv(envHIBPKey))
+	case SecretIntelXKey:
+		return strings.TrimSpace(os.Getenv(envIntelXKey))
+	case SecretWebzToken:
+		return strings.TrimSpace(os.Getenv(envWebzToken))
+	case SecretHudsonRockKey:
+		return strings.TrimSpace(os.Getenv(envHudsonRockKey))
 	default:
 		return ""
 	}

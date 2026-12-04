@@ -25,6 +25,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -195,7 +196,19 @@ func main() {
 		}
 		outcomes = po
 	}
-	proc := worker.NewProcessor(reg, store)
+	// Jobs read OSINT provider keys from the settings store that is current
+	// when they run: it may only come online after first-run setup.
+	var osintKeys atomic.Pointer[settings.Service]
+	if settingsSvc != nil {
+		osintKeys.Store(settingsSvc)
+	}
+	proc := worker.NewProcessor(reg, store).WithOSINTKeys(worker.KeySourceFunc(func(tenantID, name string) (string, bool, error) {
+		s := osintKeys.Load()
+		if s == nil {
+			return "", false, nil
+		}
+		return s.OSINTKey(tenantID, name)
+	}))
 	pool := worker.NewPool(proc, outcomes, 8)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -267,7 +280,9 @@ func main() {
 			log.Printf("setup: install master key failed: %v", err)
 			return
 		}
-		grpcHandler.WithSettings(settings.NewService(sealer, settingsRepo))
+		svc := settings.NewService(sealer, settingsRepo)
+		osintKeys.Store(svc)
+		grpcHandler.WithSettings(svc)
 		log.Print("ares settings: enabled after first-run setup")
 	}
 	activeDriver := setup.DriverFile
