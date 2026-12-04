@@ -124,6 +124,16 @@ const MODULES: Record<string, ModuleInfo> = {
     summary: "Reads the domain's public DNS records and checks whether its email can be faked. Never touches the target.",
     targets: "hostport",
   },
+  breachintel: {
+    label: "Breach check",
+    summary: "Checks known data breaches for your domain's accounts. Addresses are masked and no password is ever read.",
+    targets: "hostport",
+  },
+  darkintel: {
+    label: "Dark web & leak check",
+    summary: "Asks trusted intelligence services what they have seen about your domain on the dark web, paste sites and stolen-login logs. Nothing is bought, downloaded or logged in to.",
+    targets: "hostport",
+  },
   rdap: {
     label: "Domain registration check",
     summary: "Reads the domain's public registration record and flags a near expiry or a missing transfer lock.",

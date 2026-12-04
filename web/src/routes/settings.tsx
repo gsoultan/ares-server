@@ -39,6 +39,21 @@ const LOOKUPS: { title: string; detail: string; fields: { name: string; label: s
     detail: "Checks whether company email addresses appear in known data leaks.",
     fields: [{ name: "osint.hibp.api_key", label: "API key" }],
   },
+  {
+    title: "Intelligence X",
+    detail: "Searches paste sites, leak dumps and dark-web pages for your domain. Ares reads only what was found, never the files.",
+    fields: [{ name: "osint.intelx.api_key", label: "API key" }],
+  },
+  {
+    title: "Webz.io",
+    detail: "Searches dark-web forums, markets and chats for posts that mention your domain.",
+    fields: [{ name: "osint.webz.token", label: "API token" }],
+  },
+  {
+    title: "Hudson Rock",
+    detail: "Counts devices whose saved logins for your domain were stolen by malware. Works without a key; a key gives more detail.",
+    fields: [{ name: "osint.hudsonrock.api_key", label: "API key" }],
+  },
 ];
 
 const AI_KEY = "ai.api_key";

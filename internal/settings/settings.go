@@ -35,16 +35,23 @@ const (
 	SecretCensysID     = "osint.censys.api_id"
 	SecretCensysSecret = "osint.censys.api_secret"
 	SecretHIBPKey      = "osint.hibp.api_key"
+	// Dark-web and leak intelligence providers (darkintel).
+	SecretIntelXKey     = "osint.intelx.api_key"
+	SecretWebzToken     = "osint.webz.token"
+	SecretHudsonRockKey = "osint.hudsonrock.api_key"
 )
 
 // knownSecrets is the set of secret names the store accepts, so a client cannot
 // stuff arbitrary keys into the sealed store.
 var knownSecrets = map[string]bool{
-	SecretAIAPIKey:     true,
-	SecretShodanKey:    true,
-	SecretCensysID:     true,
-	SecretCensysSecret: true,
-	SecretHIBPKey:      true,
+	SecretAIAPIKey:      true,
+	SecretShodanKey:     true,
+	SecretCensysID:      true,
+	SecretCensysSecret:  true,
+	SecretHIBPKey:       true,
+	SecretIntelXKey:     true,
+	SecretWebzToken:     true,
+	SecretHudsonRockKey: true,
 }
 
 // KnownSecretNames returns the accepted secret names (sorted callers may rely on
@@ -148,7 +155,7 @@ func (s *Service) View(tenantID string) (View, error) {
 	}
 	eff := s.effectiveAINonSecret(st.AI)
 	v := View{TenantID: tenantID, AI: eff}
-	for _, name := range []string{SecretAIAPIKey, SecretShodanKey, SecretCensysID, SecretCensysSecret, SecretHIBPKey} {
+	for _, name := range []string{SecretAIAPIKey, SecretShodanKey, SecretCensysID, SecretCensysSecret, SecretHIBPKey, SecretIntelXKey, SecretWebzToken, SecretHudsonRockKey} {
 		sv := SecretView{Name: name}
 		if sec, ok := st.Secrets[name]; ok {
 			sv.Set = true
