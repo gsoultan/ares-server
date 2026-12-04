@@ -16,6 +16,16 @@ export function FixSteps({ r }: { r: Remediation }) {
   const groups = STEP_GROUPS.filter((g) => r[g.key].length > 0);
   return (
     <Stack gap="md">
+      {r.affected && (
+        <Text size="sm">
+          <Text span fw={600}>
+            Affected:{" "}
+          </Text>
+          <Text span style={{ wordBreak: "break-all" }}>
+            {r.affected}
+          </Text>
+        </Text>
+      )}
       {groups.map((g, gi) => (
         <Box
           key={g.key}
