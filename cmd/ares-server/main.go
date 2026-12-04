@@ -210,8 +210,10 @@ func main() {
 		}
 		return s.OSINTKey(tenantID, name)
 	}))
-	// The built-in Tor engine starts Tor on demand for darkintel's Tor
-	// confirmation and stops it when idle (ARES_TOR=off disables it).
+	// The built-in Tor engine (gtor, in process; the tor program as a
+	// fallback) starts on demand for darkintel's Tor confirmation and stops
+	// when idle. ARES_TOR=gtor|system picks one backend, ARES_TOR=off
+	// disables it.
 	torEngine := torengine.FromEnv()
 	defer torEngine.Close()
 	proc.WithTor(torEngine)

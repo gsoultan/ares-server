@@ -45,6 +45,9 @@ func TestFakeTor(t *testing.T) {
 func fakeEngine(t *testing.T, mode string, starts *atomic.Int32, cfg Config) *Engine {
 	t.Helper()
 	cfg.DataDir = t.TempDir()
+	if cfg.Backend == "" {
+		cfg.Backend = BackendSystem
+	}
 	cfg.lookPath = func(string) (string, error) { return os.Args[0], nil }
 	cfg.command = func(bin string, args ...string) *exec.Cmd {
 		if starts != nil {
@@ -145,7 +148,7 @@ func TestIdleStopAndRestart(t *testing.T) {
 }
 
 func TestMissingBinaryAndDisabled(t *testing.T) {
-	e := New(Config{DataDir: t.TempDir(), lookPath: func(string) (string, error) { return "", exec.ErrNotFound }})
+	e := New(Config{Backend: BackendSystem, DataDir: t.TempDir(), lookPath: func(string) (string, error) { return "", exec.ErrNotFound }})
 	if _, err := e.Proxy(context.Background()); err == nil || !strings.Contains(err.Error(), "not installed") {
 		t.Fatalf("err = %v", err)
 	}

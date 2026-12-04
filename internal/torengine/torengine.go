@@ -8,8 +8,13 @@
 // Package torengine runs and manages a private Tor client for the server, so
 // darkintel's Tor confirmation works without the operator setting up a proxy.
 //
-// The engine starts the `tor` program on demand (the first job that asks for
-// it), in a private data directory, with its SOCKS listener bound to a random
+// By default the engine runs gtor, a Tor client built into the server, so
+// nothing has to be installed. If gtor cannot connect, it falls back to the
+// `tor` program when one is installed (ARES_TOR=gtor or ARES_TOR=system picks
+// one backend only).
+//
+// The engine starts Tor on demand (the first job that asks for it), in a
+// private data directory, with its SOCKS listener bound to a random
 // loopback port. It waits for Tor to finish bootstrapping, hands the address
 // to the job, and stops Tor again after it has been idle for a while and when
 // the server shuts down. Tor runs as a client only: it never relays traffic or
@@ -41,12 +46,23 @@ const (
 	StatusUnavailable Status = "unavailable" // disabled, tor missing, or it failed to start
 )
 
+// Backend selects the Tor implementation.
+type Backend string
+
+const (
+	BackendAuto   Backend = "auto"   // gtor, then the tor program if gtor fails
+	BackendGtor   Backend = "gtor"   // the built-in gtor client only
+	BackendSystem Backend = "system" // the tor program only
+)
+
 // ErrDisabled is returned when the operator turned the engine off.
 var ErrDisabled = errors.New("the built-in Tor engine is turned off (ARES_TOR=off)")
 
 // Config configures the engine. The zero value is usable: it looks up `tor` on
 // PATH and keeps its state under the OS temp directory.
 type Config struct {
+	// Backend picks gtor, the tor program, or both (default BackendAuto).
+	Backend Backend
 	// Binary is the tor executable; default: "tor" looked up on PATH.
 	Binary string
 	// DataDir holds Tor's state (consensus cache, keys); default:
@@ -64,6 +80,8 @@ type Config struct {
 	command func(bin string, args ...string) *exec.Cmd
 	// lookPath resolves the binary; replaced in tests.
 	lookPath func(string) (string, error)
+	// gtorClient bootstraps gtor; replaced in tests.
+	gtorClient func(ctx context.Context, dataDir string) (gtorClient, error)
 }
 
 // Engine is a lazily started, self-stopping Tor client. Safe for concurrent use.
@@ -75,6 +93,8 @@ type Engine struct {
 	lastErr  error
 	addr     string
 	cmd      *exec.Cmd
+	gt       *gtorBackend
+	backend  Backend // the backend that is running, once ready
 	exited   chan struct{}
 	starting chan struct{} // closed when an in-flight start finishes
 	lastUse  time.Time
@@ -102,6 +122,12 @@ func New(cfg Config) *Engine {
 	if cfg.lookPath == nil {
 		cfg.lookPath = exec.LookPath
 	}
+	if cfg.gtorClient == nil {
+		cfg.gtorClient = newGtorClient
+	}
+	if cfg.Backend == "" {
+		cfg.Backend = BackendAuto
+	}
 	st := StatusOff
 	if cfg.Disabled {
 		st = StatusUnavailable
@@ -109,14 +135,34 @@ func New(cfg Config) *Engine {
 	return &Engine{cfg: cfg, status: st}
 }
 
-// FromEnv builds the engine from ARES_TOR (on|off, default on),
+// FromEnv builds the engine from ARES_TOR (on|auto, gtor, system or off;
+// default on, which runs gtor and falls back to the tor program),
 // ARES_TOR_BINARY and ARES_TOR_DATA_DIR.
 func FromEnv() *Engine {
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ARES_TOR")))
+	backend := BackendAuto
+	switch mode {
+	case "gtor":
+		backend = BackendGtor
+	case "system", "tor":
+		backend = BackendSystem
+	}
 	return New(Config{
-		Disabled: strings.EqualFold(strings.TrimSpace(os.Getenv("ARES_TOR")), "off"),
+		Backend:  backend,
+		Disabled: mode == "off",
 		Binary:   strings.TrimSpace(os.Getenv("ARES_TOR_BINARY")),
 		DataDir:  strings.TrimSpace(os.Getenv("ARES_TOR_DATA_DIR")),
 	})
+}
+
+// Backend reports which implementation is running ("" when none is).
+func (e *Engine) Backend() Backend {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.status != StatusReady {
+		return ""
+	}
+	return e.backend
 }
 
 // Status reports the engine's current state and the last start error, if any.
@@ -193,8 +239,30 @@ func (e *Engine) touchLocked() {
 	})
 }
 
-// start launches tor and waits for "Bootstrapped 100%". It does not hold mu.
+// start brings up the configured backend. It does not hold mu.
 func (e *Engine) start(ctx context.Context) (string, error) {
+	if e.cfg.Backend == BackendSystem {
+		return e.startSystem(ctx)
+	}
+	addr, gt, gerr := e.startGtor(ctx)
+	if gerr == nil {
+		e.mu.Lock()
+		e.gt, e.backend = gt, BackendGtor
+		e.mu.Unlock()
+		return addr, nil
+	}
+	if e.cfg.Backend == BackendGtor || ctx.Err() != nil {
+		return "", gerr
+	}
+	addr, err := e.startSystem(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%v; fallback to the tor program also failed: %w", gerr, err)
+	}
+	return addr, nil
+}
+
+// startSystem launches tor and waits for "Bootstrapped 100%". It does not hold mu.
+func (e *Engine) startSystem(ctx context.Context) (string, error) {
 	bin, err := e.cfg.lookPath(e.cfg.Binary)
 	if err != nil {
 		return "", fmt.Errorf("the tor program is not installed on this server (install it once, e.g. `apt install tor`, `brew install tor`, or the Tor Expert Bundle on Windows; or set ARES_TOR_BINARY): %w", err)
@@ -279,7 +347,7 @@ func (e *Engine) start(ctx context.Context) (string, error) {
 		return "", ctx.Err()
 	}
 	e.mu.Lock()
-	e.cmd, e.exited = cmd, exited
+	e.cmd, e.exited, e.backend = cmd, exited, BackendSystem
 	e.mu.Unlock()
 	return addr, nil
 }
@@ -301,6 +369,10 @@ func (e *Engine) stopLocked() {
 				_ = cmd.Process.Kill()
 			}
 		}()
+	}
+	if e.gt != nil {
+		go e.gt.stop()
+		e.gt = nil
 	}
 	e.addr = ""
 	if e.status != StatusUnavailable {
