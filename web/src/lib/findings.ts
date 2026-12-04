@@ -72,6 +72,9 @@ export interface Mitigation {
 // Remediation is the structured blue-team answer paired to a finding.
 export interface Remediation {
   summary?: string;
+  // What Ares confirmed vulnerable, in one line: component, version, CVE,
+  // where and which input. Absent on findings recorded before it existed.
+  affected?: string;
   fix: RemediationStep[];
   prevent: RemediationStep[];
   detect: RemediationStep[];
@@ -124,6 +127,10 @@ export function toRemediation(v: JsonValue | undefined): Remediation | undefined
   const d = v as JsonObject;
   const rem: Remediation = {
     summary: str(d["summary"]),
+    affected:
+      d["affected"] && typeof d["affected"] === "object" && !Array.isArray(d["affected"])
+        ? str((d["affected"] as JsonObject)["line"])
+        : undefined,
     fix: toSteps(d["fix"]),
     prevent: toSteps(d["prevent"]),
     detect: toSteps(d["detect"]),
