@@ -46,6 +46,7 @@ import (
 	"github.com/gsoultan/ares-server/internal/store/pgstore"
 	"github.com/gsoultan/ares-server/internal/store/stormstore"
 	"github.com/gsoultan/ares-server/internal/technique"
+	"github.com/gsoultan/ares-server/internal/torengine"
 	"github.com/gsoultan/ares-server/internal/worker"
 	"github.com/gsoultan/ares/canary"
 	"github.com/gsoultan/ares/engine"
@@ -209,6 +210,11 @@ func main() {
 		}
 		return s.OSINTKey(tenantID, name)
 	}))
+	// The built-in Tor engine starts Tor on demand for darkintel's Tor
+	// confirmation and stops it when idle (ARES_TOR=off disables it).
+	torEngine := torengine.FromEnv()
+	defer torEngine.Close()
+	proc.WithTor(torEngine)
 	pool := worker.NewPool(proc, outcomes, 8)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

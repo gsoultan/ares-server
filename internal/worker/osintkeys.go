@@ -8,6 +8,7 @@
 package worker
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -89,4 +90,52 @@ func injectOSINTKeys(module, tenantID string, params json.RawMessage, k KeySourc
 		return nil, nil, err
 	}
 	return out, filled, nil
+}
+
+// TorProvider hands out the address of a ready Tor SOCKS5 listener, starting
+// one if needed. It is satisfied by torengine.Engine.
+type TorProvider interface {
+	Proxy(ctx context.Context) (string, error)
+}
+
+// WithTor sets the built-in Tor engine used for darkintel's Tor confirmation.
+func (p *Processor) WithTor(t TorProvider) *Processor {
+	p.tor = t
+	return p
+}
+
+// injectTorProxy gives a darkintel job that asked for Tor confirmation the
+// built-in engine's address when the job names no proxy of its own. If Tor
+// cannot start, confirmation is switched off for this job and the reason is
+// passed to the module (torUnavailable) so the job still runs and its summary
+// says why nothing was verified.
+func injectTorProxy(ctx context.Context, module string, params json.RawMessage, t TorProvider) (json.RawMessage, string, error) {
+	if module != "darkintel" || len(params) == 0 {
+		return params, "", nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(params, &obj); err != nil {
+		return params, "", nil // injectOSINTKeys already reported bad params
+	}
+	var confirm bool
+	_ = json.Unmarshal(obj["torConfirm"], &confirm)
+	var proxy string
+	_ = json.Unmarshal(obj["torProxy"], &proxy)
+	if !confirm || proxy != "" {
+		return params, "", nil
+	}
+	note := ""
+	if t == nil {
+		note = "no Tor engine is configured on this server"
+	} else if addr, err := t.Proxy(ctx); err != nil {
+		note = err.Error()
+	} else {
+		obj["torProxy"], _ = json.Marshal(addr)
+		out, err := json.Marshal(obj)
+		return out, "built-in Tor engine at " + addr, err
+	}
+	obj["torConfirm"], _ = json.Marshal(false)
+	obj["torUnavailable"], _ = json.Marshal(note)
+	out, err := json.Marshal(obj)
+	return out, "Tor unavailable: " + note, err
 }

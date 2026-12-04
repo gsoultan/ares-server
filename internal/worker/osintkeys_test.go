@@ -8,9 +8,11 @@
 package worker
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -77,5 +79,38 @@ func TestInjectOSINTKeysToleratesMissingAndFailingSecrets(t *testing.T) {
 	k2 := fakeKeys(map[string]string{"osint.intelx.api_key": "ix"})
 	if _, filled, _ := injectOSINTKeys("darkintel", "other", nil, k2); filled != nil {
 		t.Fatal("used a key for the wrong workspace")
+	}
+}
+
+type fakeTor struct {
+	addr string
+	err  error
+}
+
+func (f fakeTor) Proxy(context.Context) (string, error) { return f.addr, f.err }
+
+func TestInjectTorProxy(t *testing.T) {
+	ctx := context.Background()
+	in := json.RawMessage(`{"torConfirm":true}`)
+	out, note, err := injectTorProxy(ctx, "darkintel", in, fakeTor{addr: "127.0.0.1:4321"})
+	if err != nil || !strings.Contains(string(out), `"torProxy":"127.0.0.1:4321"`) || !strings.Contains(note, "built-in") {
+		t.Fatalf("got %s %q %v", out, note, err)
+	}
+	out, note, _ = injectTorProxy(ctx, "darkintel", in, fakeTor{err: errors.New("tor not installed")})
+	var got map[string]any
+	_ = json.Unmarshal(out, &got)
+	if got["torConfirm"] != false || got["torUnavailable"] != "tor not installed" || !strings.Contains(note, "unavailable") {
+		t.Fatalf("got %v %q", got, note)
+	}
+	// A job's own proxy, a job without confirmation and other modules are untouched.
+	for _, c := range []struct{ mod, params string }{
+		{"darkintel", `{"torConfirm":true,"torProxy":"10.0.0.5:9050"}`},
+		{"darkintel", `{"torConfirm":false}`},
+		{"breachintel", `{"torConfirm":true}`},
+	} {
+		out, note, _ := injectTorProxy(ctx, c.mod, json.RawMessage(c.params), fakeTor{addr: "x"})
+		if string(out) != c.params || note != "" {
+			t.Fatalf("%s %s changed: %s", c.mod, c.params, out)
+		}
 	}
 }
