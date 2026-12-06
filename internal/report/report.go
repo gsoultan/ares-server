@@ -442,7 +442,7 @@ func findingFromResult(res module.Result) Finding {
 	// technique. Re-derived here so the report is correct whether or not the
 	// stored payload was already enriched.
 	f.IssueKey = str(d["issueKey"])
-	f.Guidance = remediation.For(f.IssueKey, res.Technique, f.Remediation)
+	f.Guidance = remediation.ForFinding(d, res.Technique)
 	if f.Remediation == "" {
 		f.Remediation = f.Guidance.Summary
 	}

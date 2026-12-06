@@ -174,6 +174,9 @@ func writeGuidanceMarkdown(b *strings.Builder, g remediation.Guidance, summary s
 	if summary == "" {
 		summary = g.Summary
 	}
+	if a := g.Affected.Line(); a != "" {
+		fmt.Fprintf(b, "**Affected:** %s\n\n", a)
+	}
 	if summary != "" {
 		fmt.Fprintf(b, "**How to fix it:** %s\n\n", summary)
 	}

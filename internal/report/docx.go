@@ -149,6 +149,9 @@ func (r Report) DOCX() ([]byte, error) {
 		if summary == "" {
 			summary = g.Summary
 		}
+		if a := g.Affected.Line(); a != "" {
+			labelled("Affected:", a)
+		}
 		if summary != "" {
 			labelled("How to fix it:", summary)
 		}

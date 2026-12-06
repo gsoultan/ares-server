@@ -117,6 +117,9 @@ func (b *pdfBuilder) writeGuidancePDF(g remediation.Guidance, summary string) {
 	if summary == "" {
 		summary = g.Summary
 	}
+	if a := g.Affected.Line(); a != "" {
+		b.label("Affected", a)
+	}
 	if summary != "" {
 		b.label("How to fix it", summary)
 	}
