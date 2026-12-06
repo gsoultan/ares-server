@@ -32,10 +32,11 @@ const (
 // kept deliberately narrow and inert.
 var moduleGroup = map[string]string{
 	// discovery
-	"portscan": CapDiscovery,
-	"recon":    CapDiscovery,
-	"dnsrecon": CapDiscovery,
-	"rdap":     CapDiscovery,
+	"portscan":       CapDiscovery,
+	"svcfingerprint": CapDiscovery,
+	"recon":          CapDiscovery,
+	"dnsrecon":       CapDiscovery,
+	"rdap":           CapDiscovery,
 	// webcheck
 	"webcheck":    CapWebCheck,
 	"tlscheck":    CapWebCheck,
