@@ -9,12 +9,13 @@ import type { FindingRecord } from "../workspace/data.ts";
 // Where a finding came from: a test Ares ran from outside, an agent inside the
 // client's network, public records read without touching the target, an email
 // check, or a check of files someone added (an app, logs, evidence).
-export type Source = "outside" | "agent" | "public" | "email" | "files";
+export type Source = "outside" | "agent" | "public" | "leaks" | "email" | "files";
 
 export const SOURCES: { value: Source; label: string; filter: string }[] = [
   { value: "outside", label: "Outside test", filter: "Outside tests" },
   { value: "agent", label: "Agent", filter: "Agents" },
   { value: "public", label: "Public records", filter: "Public records" },
+  { value: "leaks", label: "Dark web & leaks", filter: "Dark web & leaks" },
   { value: "email", label: "Email check", filter: "Email checks" },
   { value: "files", label: "File check", filter: "File checks" },
 ];
@@ -22,6 +23,9 @@ export const SOURCES: { value: Source; label: string; filter: string }[] = [
 // Modules that only read public sources (certificate logs, registries) and
 // never send anything to the target.
 const PUBLIC = new Set(["ctlogs", "rdap"]);
+// Modules that read leak, paste, infostealer and dark-web intelligence about
+// the domain from outside providers.
+const LEAKS = new Set(["breachintel", "darkintel"]);
 // Modules that check how a domain's email can be faked or read mail itself.
 const EMAIL = new Set(["dnsrecon", "mailheader"]);
 
@@ -35,6 +39,7 @@ export interface FoundBy {
 
 export function foundByModule(module: string): FoundBy {
   if (PUBLIC.has(module)) return { source: "public", label: "Public records" };
+  if (LEAKS.has(module)) return { source: "leaks", label: "Dark web & leaks" };
   if (EMAIL.has(module)) return { source: "email", label: "Email check" };
   // Checks of files someone added (an app, logs, evidence), not a live target.
   const info = moduleInfo(module);

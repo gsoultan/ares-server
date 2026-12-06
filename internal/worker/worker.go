@@ -99,6 +99,8 @@ type Processor struct {
 	reg   *module.Registry
 	store engagement.Store
 	auth  AuthProvider
+	keys  KeySource
+	tor   TorProvider
 }
 
 // NewProcessor wires a processor to the module registry and engagement store.
@@ -201,6 +203,20 @@ func (p *Processor) ProcessWithProgress(ctx context.Context, job queue.Job, prog
 		return finish()
 	} else {
 		job.Params = params
+	}
+	// Fill provider keys the workspace stored in Settings (breachintel,
+	// darkintel). Only field names are audited, never values.
+	if params, filled, err := injectOSINTKeys(job.Module, eng.TenantID, job.Params, p.keys); err != nil {
+		eng.Audit.Append(job.Actor, "job-refused", job.Module, "bad params: "+err.Error())
+		out.Error = fmt.Sprintf("bad params for %q: %v", job.Module, err)
+		return finish()
+	} else if len(filled) > 0 {
+		job.Params = params
+		eng.Audit.Append(job.Actor, "provider-keys-applied", job.Module, strings.Join(filled, ", "))
+	}
+	if params, note, err := injectTorProxy(ctx, job.Module, job.Params, p.tor); err == nil && note != "" {
+		job.Params = params
+		eng.Audit.Append(job.Actor, "tor-engine", job.Module, note)
 	}
 	// Apply per-job parameters to modules that accept them. The returned,
 	// configured instance is used for this job only.

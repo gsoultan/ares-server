@@ -25,6 +25,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -45,6 +46,7 @@ import (
 	"github.com/gsoultan/ares-server/internal/store/pgstore"
 	"github.com/gsoultan/ares-server/internal/store/stormstore"
 	"github.com/gsoultan/ares-server/internal/technique"
+	"github.com/gsoultan/ares-server/internal/torengine"
 	"github.com/gsoultan/ares-server/internal/worker"
 	"github.com/gsoultan/ares/canary"
 	"github.com/gsoultan/ares/engine"
@@ -195,7 +197,26 @@ func main() {
 		}
 		outcomes = po
 	}
-	proc := worker.NewProcessor(reg, store)
+	// Jobs read OSINT provider keys from the settings store that is current
+	// when they run: it may only come online after first-run setup.
+	var osintKeys atomic.Pointer[settings.Service]
+	if settingsSvc != nil {
+		osintKeys.Store(settingsSvc)
+	}
+	proc := worker.NewProcessor(reg, store).WithOSINTKeys(worker.KeySourceFunc(func(tenantID, name string) (string, bool, error) {
+		s := osintKeys.Load()
+		if s == nil {
+			return "", false, nil
+		}
+		return s.OSINTKey(tenantID, name)
+	}))
+	// The built-in Tor engine (gtor, in process; the tor program as a
+	// fallback) starts on demand for darkintel's Tor confirmation and stops
+	// when idle. ARES_TOR=gtor|system picks one backend, ARES_TOR=off
+	// disables it.
+	torEngine := torengine.FromEnv()
+	defer torEngine.Close()
+	proc.WithTor(torEngine)
 	pool := worker.NewPool(proc, outcomes, 8)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -267,7 +288,9 @@ func main() {
 			log.Printf("setup: install master key failed: %v", err)
 			return
 		}
-		grpcHandler.WithSettings(settings.NewService(sealer, settingsRepo))
+		svc := settings.NewService(sealer, settingsRepo)
+		osintKeys.Store(svc)
+		grpcHandler.WithSettings(svc)
 		log.Print("ares settings: enabled after first-run setup")
 	}
 	activeDriver := setup.DriverFile
