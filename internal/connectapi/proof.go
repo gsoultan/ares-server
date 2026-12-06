@@ -276,9 +276,7 @@ func proofFilename(findingID, fingerprint string) string {
 // gets first-class, per-platform fix steps and authoritative references without
 // re-parsing the untyped data payload. A finding with no guidance maps to nil.
 func remediationProto(r module.Result) *aresv1.Remediation {
-	issueKey, _ := r.Data["issueKey"].(string)
-	existingFix, _ := r.Data["remediation"].(string)
-	g := remediation.For(issueKey, r.Technique, existingFix)
+	g := remediation.ForFinding(r.Data, r.Technique)
 	out := &aresv1.Remediation{
 		Summary:    g.Summary,
 		Technique:  g.Technique,

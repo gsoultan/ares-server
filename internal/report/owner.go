@@ -102,6 +102,9 @@ func (r Report) ownerBlocks() []block {
 			if f.URL != "" {
 				label("Where", f.URL)
 			}
+			if a := f.Guidance.Affected.Line(); a != "" && a != f.URL {
+				label("Affected", a)
+			}
 			if steps := f.Guidance.Fix; len(steps) > 0 {
 				label("First step", steps[0].Text)
 			}
